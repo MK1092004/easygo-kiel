@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EasyGo</title>
+<meta name="description" content="EasyGo: kostenlose App für barrierefreie Orte in Kiel – Restaurants, Geschäfte, Ärzte, Freizeit und Behörden mit Angaben für Rollstuhlfahrer, Karte, Fahrdienste und Infos zur Begleitperson mit Merkzeichen B.">
+<meta name="claude:search" content="EasyGo ist eine kostenlose App zum Finden barrierefreier Orte in Kiel für Menschen im Rollstuhl oder mit Mobilitätseinschränkungen. Man sucht Orte oder Straßen, wählt Kategorien und sieht Angaben zu Eingang, Rampe, Aufzug, Türbreite und WC aus OpenStreetMap, als Liste oder farbige Karte. Dazu Infos zur Begleitperson mit Merkzeichen B, Fahrdienste und Hilfsmittel. Schlichtes Schwarz-Weiß-Design mit großer Schrift.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c0c0c);--ink:light-dark(#0c0c0c,#f5f5f5);--mute:light-dark(#5c5c5c,#a8a8a8);--card:light-dark(#f2f2f2,#1b1b1b);--line:light-dark(#d6d6d6,#333);--inv:light-dark(#fff,#0c0c0c);--my:light-dark(#18a050,#3fd277);--ml:light-dark(#f5b400,#ffcf3d);--mn:light-dark(#dc2f24,#ff6257);--mu:light-dark(#8e959c,#80878e);--msea:light-dark(#9fd0f3,#1c4566);--mland:light-dark(#fbf8f1,#202124);--mout:light-dark(#e9e4d8,#141516);--mr1:light-dark(#f5c27f,#6e5232);--mr2:light-dark(#f8e0a0,#57502f);--mr3:light-dark(#ffffff,#3c3d40);--mst:light-dark(#1f5eff,#7aa2ff);--mgr:light-dark(#cfe7c1,#203a26);--mr4:light-dark(#e2dbcb,#3d3e42)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:18px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+main{max-width:640px;margin:0 auto;padding:16px max(18px,env(safe-area-inset-left,0px)) 48px max(18px,env(safe-area-inset-right,0px))}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.note{background:var(--ink);color:var(--inv);border-radius:14px;padding:12px 16px;font-size:15px;font-weight:700;margin:0 0 20px}
+header{display:flex;align-items:center;gap:12px;margin:8px 0 28px}
+header svg{width:52px;height:52px;flex:none}
+header b{font-size:36px;font-weight:800;letter-spacing:-.02em;line-height:1}
+h1{font-size:34px;line-height:1.1;margin:0 0 18px;font-weight:800;letter-spacing:-.01em}
+h2{font-size:22px;margin:34px 0 14px;font-weight:800}
+.search{display:flex;align-items:center;gap:10px;background:var(--card);border:2px solid var(--line);border-radius:18px;padding:0 16px;min-height:68px}
+.search:focus-within{border-color:var(--ink)}
+.search svg{width:28px;height:28px;flex:none}
+.search input{flex:1;border:0;background:none;font-size:21px;font-weight:700;padding:16px 0;outline:none}
+.search input::placeholder{color:var(--mute)}
+.big{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:68px;border:0;border-radius:18px;background:var(--ink);color:var(--inv);font-size:21px;font-weight:800;margin-top:14px}
+.big svg{width:26px;height:26px}
+.cats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cat{display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-height:122px;padding:18px;border:2px solid var(--line);border-radius:18px;background:var(--card);text-align:left;font-size:19px;font-weight:800;line-height:1.2}
+.cat:last-child{grid-column:1/-1;flex-direction:row;align-items:center;min-height:80px}
+.cat svg{width:36px;height:36px;flex:none}
+.cat:active,.place:active{transform:scale(.98)}
+.back{display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 18px 0 12px;border:2px solid var(--line);border-radius:999px;background:var(--bg);font-size:18px;font-weight:800;margin:4px 0 22px}
+.back svg{width:22px;height:22px}
+.list{display:grid;gap:12px}
+.place{display:block;width:100%;text-align:left;padding:18px;border:2px solid var(--line);border-radius:18px;background:var(--card)}
+.place b{display:block;font-size:21px;line-height:1.25}
+.place span{display:block;color:var(--mute);font-size:16px;margin-top:4px}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tag{font-size:15px;font-weight:700;padding:6px 12px;border-radius:999px;border:2px solid var(--line);background:var(--bg)}
+.tag.y,.tag.ty{background:var(--ink);color:var(--inv);border-color:var(--ink)}
+.tag.tl{background:var(--card);border-color:var(--ink)}
+.tag.tn{border-color:var(--ink)}
+.tag.tu{border-style:dashed;color:var(--mute)}
+.empty{padding:22px;border:2px dashed var(--line);border-radius:18px;color:var(--mute);font-weight:700}
+.meta{color:var(--mute);margin:-10px 0 20px;font-size:17px}
+.crit{display:grid;gap:10px}
+.row{display:flex;align-items:center;gap:14px;padding:16px;border-radius:18px;border:2px solid var(--line)}
+.row .ic{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:26px;font-weight:800}
+.row.y .ic{background:var(--ink);color:var(--inv)}
+.row.n .ic{background:var(--bg);border:3px solid var(--ink)}
+.row.u .ic{background:var(--card);border:3px dashed var(--mute);color:var(--mute)}
+.row div{flex:1}
+.row small{display:block;font-size:15px;color:var(--mute);font-weight:500}
+.row strong{display:block;font-size:19px;line-height:1.25}
+.row em{display:block;font-style:normal;font-size:17px;font-weight:700;margin-top:2px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:15px;color:var(--mute);margin-top:16px}
+.foot{margin-top:40px;font-size:15px;color:var(--mute);border-top:2px solid var(--line);padding-top:16px}
+.fil{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.fil button{min-height:48px;padding:0 16px;border-radius:999px;border:2px solid var(--line);background:var(--bg);font-size:16px;font-weight:800}
+.fil button[aria-pressed=true]{background:var(--ink);color:var(--inv);border-color:var(--ink)}
+.row.l .ic{background:var(--card);border:3px solid var(--ink)}
+.desc{margin:16px 0 0;padding:16px;border-radius:18px;background:var(--card);font-size:17px}
+.big.alt{background:var(--card);color:var(--ink);border:2px solid var(--line);text-decoration:none;text-align:center;padding:0 16px}
+.foot a{color:inherit}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:var(--card);border:2px solid var(--line);margin:0 0 14px}
+.seg button{min-height:52px;border:0;border-radius:12px;background:none;font-size:18px;font-weight:800}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--inv)}
+.big.alt svg{flex:none}
+#map{height:clamp(420px,calc(100svh - 250px),760px);border-radius:18px;border:2px solid var(--line);background:var(--mout);z-index:0}
+.leaflet-container{font:inherit;background:var(--mout)}
+.leaflet-bar a{width:46px!important;height:46px!important;line-height:46px!important;font-size:26px!important;background:var(--bg)!important;color:var(--ink)!important}
+.leaflet-popup-content{font-size:17px;line-height:1.35;margin:14px 16px}
+.leaflet-popup-content b{display:block;font-size:19px}
+.leaflet-popup-content button{margin-top:10px;width:100%;min-height:48px;border:0;border-radius:12px;background:#0c0c0c;color:#fff;font-weight:800;font-size:17px}
+.mleg .d{display:inline-block;width:16px;height:16px;border-radius:50%;margin-right:6px;vertical-align:-2px;border:2px solid var(--ink)}
+.d.y{background:var(--my);border-color:var(--bg)!important;box-shadow:0 0 0 1px var(--ink)}.d.l{background:var(--ml)}.d.n{background:var(--mn)}.d.u{border-color:var(--bg);background:var(--mu);opacity:.7;box-shadow:0 0 0 1px var(--mu)}.d.h{background:var(--bg);border-color:var(--mst);border-width:4px}.d.w{border-radius:4px;border:0;background:var(--msea)}
+.mapmsg{padding:20px;font-weight:700}
+.taxi{display:grid;gap:12px}
+.tx{padding:18px;border:2px solid var(--line);border-radius:18px;background:var(--card)}
+.tx b{display:block;font-size:21px;line-height:1.25}
+.tx p{margin:4px 0 0;color:var(--mute);font-size:16px}
+.tx .tel{display:flex;align-items:center;justify-content:center;gap:10px;min-height:60px;margin-top:14px;border-radius:14px;background:var(--ink);color:var(--inv);font-size:22px;font-weight:800;text-decoration:none;letter-spacing:.01em}
+.tx .tel svg{width:24px;height:24px}
+.tx .cp{width:100%;min-height:48px;margin-top:8px;border:2px solid var(--line);border-radius:14px;background:var(--bg);font-size:16px;font-weight:800}
+.txn{font-size:14px;color:var(--mute);margin:10px 0 0}
+.begb{width:100%;margin-top:12px;flex-direction:row!important;align-items:center;min-height:88px!important;background:var(--ink)!important;color:var(--inv);border-color:var(--ink)!important}
+.begb span{display:block}.begb small{display:block;font-size:16px;font-weight:600;opacity:.8;margin-top:2px}
+.lead{font-size:19px;margin:0 0 8px}
+.card{position:relative;overflow:hidden;margin:0;aspect-ratio:1.586;max-width:420px;border-radius:16px;border:2px solid var(--ink);background:var(--card);padding:14px 16px;display:flex;flex-direction:column;gap:10px;font-size:13px}
+.ch{font-weight:800;font-size:16px;border-bottom:2px solid var(--line);padding-bottom:6px}
+.cb{display:flex;gap:14px;flex:1}
+.cl{flex:1;display:flex;flex-direction:column;gap:4px;color:var(--mute)}
+.cl i{display:block;height:10px;border-radius:4px;background:var(--line);margin-bottom:8px}.cl i.s{width:35%}
+.cm{display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--mute)}
+.cm b{display:grid;place-items:center;width:64px;height:64px;border-radius:12px;background:var(--ink);color:var(--inv);font-size:40px;font-weight:800;outline:4px solid var(--ink);outline-offset:3px}
+.cs{margin:0;font-weight:800;font-size:14px;line-height:1.3;color:var(--ink);background:var(--bg);border:2px solid var(--ink);border-radius:8px;padding:6px 8px}
+.wm{position:absolute;inset:0;display:grid;place-items:center;font-size:64px;font-weight:800;letter-spacing:.1em;color:var(--ink);opacity:.08;transform:rotate(-18deg);pointer-events:none}
+.cap{font-size:16px;color:var(--mute);margin:12px 0 0}
+.warn{margin:18px 0 0;padding:16px;border-radius:18px;border:2px solid var(--ink);font-size:17px}
+#linfo{margin:0 0 16px}
+.warn a{color:inherit;font-weight:800}
+.subs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.subs button{hyphens:auto;overflow-wrap:break-word;min-height:68px;padding:12px 14px;border:2px solid var(--line);border-radius:16px;background:var(--card);font-size:17px;font-weight:800;text-align:left;line-height:1.2}
+.subs button small{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-top:3px}
+.stb{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:64px;padding:10px 16px;margin:0 0 16px;border:2px solid var(--ink);border-radius:16px;background:var(--bg);text-align:left}
+.stb span{font-size:14px;color:var(--mute);font-weight:700}.stb b{display:block;font-size:18px;color:var(--ink)}
+.stb em{font-style:normal;font-weight:800;font-size:17px;text-decoration:underline}
+.stlist{margin-top:14px}
+.stlist h3{margin:14px 0 0;font-size:16px;color:var(--mute)}
+.opt{display:block;width:100%;min-height:56px;padding:12px 16px;text-align:left;border:2px solid var(--line);border-radius:14px;background:var(--card);font-size:18px;font-weight:800}
+.opt small{display:block;font-size:14px;color:var(--mute);font-weight:600}
+.lbl{background:none;border:0;font:800 13px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,system-ui,sans-serif;color:var(--ink);text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 3px var(--bg);white-space:nowrap;text-align:center;pointer-events:none}
+#mini{height:230px;border-radius:18px;border:2px solid var(--line);background:var(--mout);z-index:0;margin:0 0 6px}
+.mdist{margin:0 0 16px;color:var(--mute);font-size:16px;font-weight:700}
+.clu{background:none;border:0}
+.clu span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.clu b{display:grid;place-items:center;width:68%;height:68%;border-radius:50%;background:var(--bg);color:var(--ink);font:800 15px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,system-ui,sans-serif}
+.mctl{display:flex;gap:6px}
+.mctl button{min-height:44px;padding:0 10px;border:2px solid var(--ink);border-radius:12px;background:var(--bg);color:var(--ink);font:800 15px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.d.g{border-radius:4px;border:0;background:var(--mgr)}.d.c{border:0;background:conic-gradient(var(--my) 0 40%,var(--ml) 40% 60%,var(--mn) 60% 80%,var(--mu) 80%);width:20px;height:20px}
+.mm #lm{display:none}
+.mm .fil{flex-wrap:nowrap;overflow-x:auto;margin-inline:-18px;padding:0 18px 4px;scrollbar-width:none}
+.mm .fil button{flex:none;min-height:44px}
+.mm .seg{margin-bottom:10px}.mm .stb{min-height:54px;margin-bottom:10px}
+.mexp{margin-top:10px}.mexp summary{min-height:44px;display:flex;align-items:center;font-weight:800;font-size:17px;cursor:pointer}
+.mleg{margin-top:12px}
+.bgx{margin:16px 0 0}.bgx small{font-size:14px;color:var(--mute)}
+.tag.bgt{border-color:var(--ink);background:var(--bg);font-weight:800}
+.rl{display:block;width:100%;min-height:52px;margin-top:36px;border:2px solid var(--line);border-radius:14px;background:var(--card);font-size:16px;font-weight:800}
+.imp dt{font-weight:800;margin-top:10px}.imp dd{margin:2px 0}.imp i{color:var(--mute)}
+#rechtv p{max-width:65ch}#rechtv a{color:inherit;font-weight:700}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.cat:active,.place:active{transform:none}}
+</style>
+</head>
+<body>
+<main>
+<p class="note">Barrierefreie Orte in Kiel – Angaben aus OpenStreetMap (Stand 12.12.2026), von Freiwilligen eingetragen und nicht von EasyGo geprüft.</p>
+
+<section id="home">
+  <header>
+    <svg viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" rx="14" fill="currentColor"/><g fill="none" stroke="var(--inv)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="22" cy="12.5" r="3.2" fill="var(--inv)" stroke="none"/><path d="M22 18v11h11l4 9"/><path d="M17 24.5a10 10 0 1 0 12.5 13"/></g></svg>
+    <b>EasyGo</b>
+  </header>
+  <h1>Barrierefrei unterwegs in Kiel.</h1>
+  <form id="f" class="search" role="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg>
+    <label for="q" hidden>Suche</label>
+    <input id="q" type="search" aria-label="Wohin möchtest du? Ort, Kategorie oder Straße suchen" placeholder="Wohin möchtest du?" autocomplete="off" enterkeyhint="search">
+  </form>
+  <button class="big" id="near" type="button">
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+    Orte in meiner Nähe
+  </button>
+  <button class="big alt" id="allmap" type="button">
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>
+    Alle Orte auf der Karte
+  </button>
+  <h2>Kategorien</h2>
+  <div class="cats" id="cats"></div>
+  <button class="cat begb" id="beg" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="6" r="2.5"/><circle cx="16.5" cy="6" r="2.5"/><path d="M4 20v-6a4 4 0 0 1 8 0v6M12.5 20v-6a4 4 0 0 1 8 0v6"/></svg><span>Freizeit &amp; Kultur<small>Kostenloser Eintritt für Begleitpersonen</small></span></button>
+  <h2>Fahrdienste für Rollstuhlfahrer</h2>
+  <div class="taxi" data-taxi></div>
+  <h2>Hilfsmittel für den Alltag</h2>
+  <div class="taxi">
+    <div class="tx"><b>QuadStick – Mundsteuerung</b><p>Ein Controller, den man mit dem Mund bedient: Joystick mit den Lippen, dazu Saug- und Puste-Sensoren. Damit kann man zocken (z. B. PlayStation, Nintendo Switch, PC) und am Computer arbeiten.</p><a class="tel" href="https://www.quadstick.com/" target="_blank" rel="noopener">Zur QuadStick-Seite</a><p class="txn">Hersteller aus den USA, Seite auf Englisch.</p></div>
+    <div class="tx"><b>Active Hands – Greifhilfen</b><p>Hilfsmittel für Menschen mit schwacher Greifkraft oder eingeschränkter Handfunktion, z. B. um Werkzeug, Sportgeräte oder Controller festzuhalten.</p><a class="tel" href="https://www.activehands.com/shop/" target="_blank" rel="noopener">Zum Active-Hands-Shop</a><p class="txn">Firma aus England, Seite auf Englisch.</p></div>
+    <p class="txn">Empfehlungen von EasyGo, keine Werbung. Angaben laut Hersteller-Seiten und Hilfsmittel-Verzeichnissen, Stand Dezember 2026. Preise und Lieferung bitte auf der jeweiligen Seite prüfen.</p>
+  </div>
+</section>
+
+<section id="begv" hidden>
+  <button class="back" type="button" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Zurück</button>
+  <h1>Freizeit &amp; Kultur – Begleitperson frei</h1>
+  <p class="lead">Mit dem Schwerbehindertenausweis und Merkzeichen B kann eine Begleitperson bei vielen Einrichtungen kostenlos oder ermäßigt mitkommen. Du selbst musst gegebenenfalls Eintritt bezahlen.</p>
+  <h2>So sieht das Merkzeichen B aus</h2>
+  <figure class="card" aria-label="Vereinfachte Muster-Darstellung eines Schwerbehindertenausweises mit Merkzeichen B">
+    <div class="ch">Schwerbehindertenausweis</div>
+    <div class="cb">
+      <div class="cl"><span>Name, Vorname</span><i></i><span>Grad der Behinderung (GdB)</span><i class="s"></i></div>
+      <div class="cm"><span>Merkzeichen</span><b>B</b></div>
+    </div>
+    <p class="cs">Die Berechtigung zur Mitnahme einer Begleitperson ist nachgewiesen.</p>
+    <span class="wm" aria-hidden="true">MUSTER</span>
+  </figure>
+  <p class="cap">Vereinfachte Darstellung, kein echter Ausweis. Wichtig sind zwei Dinge: das eingetragene <b>Merkzeichen B</b> und auf der Vorderseite der Satz „Die Berechtigung zur Mitnahme einer Begleitperson ist nachgewiesen.“ Zeig den Ausweis an der Kasse vor.</p>
+  <p class="warn"><b>Wichtig:</b> Ob die Begleitperson kostenlos oder ermäßigt mitkommt, entscheidet jeder Anbieter selbst. Frag am besten vorher nach. Nur bei Bus und Bahn ist es gesetzlich geregelt.</p>
+  <h2>Unterkategorien</h2>
+  <div class="subs" id="subs"></div>
+</section>
+
+<section id="stv" hidden>
+  <button class="back" type="button" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Zurück</button>
+  <h1>Startpunkt wählen</h1>
+  <p class="meta">Von hier aus werden die Entfernungen berechnet (Luftlinie). Deine Auswahl wird nicht gespeichert.</p>
+  <div class="search"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg><label for="sq" hidden>Stadtteil oder Straße</label><input id="sq" type="search" aria-label="Startpunkt suchen: Stadtteil oder Straße" placeholder="Stadtteil oder Straße" autocomplete="off"></div>
+  <div class="list stlist" id="sres"></div>
+</section>
+
+<section id="rechtv" hidden>
+  <button class="back" type="button" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Zurück</button>
+  <h1>Rechtliches</h1>
+  <h2>Haftungshinweis</h2>
+  <p>Die Angaben zur Barrierefreiheit stammen aus OpenStreetMap. Sie werden von Freiwilligen eingetragen und von EasyGo nicht geprüft. Sie können veraltet, unvollständig oder falsch sein. Alle Angaben ohne Gewähr. Bitte frag im Zweifel vorher beim Ort nach.</p>
+  <p>Empfehlungen (Fahrdienste, Hilfsmittel) sind unverbindliche Hinweise ohne Bezahlung. Für Inhalte verlinkter Seiten sind deren Betreiber verantwortlich.</p>
+  <h2>Datenschutzhinweis</h2>
+  <p class="warn"><b>Wichtig:</b> Kein Ort in EasyGo ist garantiert zu 100&nbsp;% barrierefrei. Auch Orte, die als „rollstuhlgerecht“ markiert sind, können Hindernisse haben. Bitte frag vor deinem Besuch beim Ort nach.</p>
+  <p>EasyGo hat keine Nutzerkonten, setzt selbst keine Cookies und speichert keine persönlichen Daten. Dein Standort wird nicht abgefragt. Was du suchst und welchen Startpunkt du wählst, bleibt nur während der Nutzung in der App und wird nicht gespeichert oder weitergegeben.</p>
+  <p>Technisch nötig: Die Webseite wird über GitHub Pages (GitHub, Inc., USA) bereitgestellt. GitHub speichert dabei aus Sicherheitsgründen die IP-Adresse der Besucher. Das Kartenprogramm „Leaflet“ wird von cdnjs (Cloudflare) geladen. Dabei wird wie bei jedem Seitenaufruf deine IP-Adresse an diese Anbieter übermittelt. Wenn du einen Link öffnest (z. B. OpenStreetMap, QuadStick, Active Hands), gelten dort deren Datenschutzregeln.</p>
+  <p><b>Verantwortlich</b> für EasyGo ist die im Impressum genannte Person.</p>
+  <p><b>Deine Rechte:</b> Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und Widerspruch (Art. 15–21 DSGVO). Da EasyGo selbst keine persönlichen Daten speichert, gibt es bei uns in der Regel nichts auszukunften oder zu löschen. Wende dich bei Fragen an die Kontaktadresse im Impressum.</p>
+  <p><b>Beschwerde:</b> Du kannst dich bei einer Datenschutz-Aufsichtsbehörde beschweren. In Schleswig-Holstein ist das das Unabhängige Landeszentrum für Datenschutz (ULD), Holstenstraße 98, 24103 Kiel, <a href="https://www.datenschutzzentrum.de/" target="_blank" rel="noopener">datenschutzzentrum.de</a>.</p>
+  <h2>Impressum</h2>
+  <p>EasyGo ist ein kostenloses, nicht-kommerzielles Angebot ohne Werbung.</p>
+  <dl class="imp"><dt>Angaben gemäß § 18 Abs. 1 MStV</dt><dd>Melek Bougamha</dd><dd>Stockholmstraße 23</dd><dd>24109 Kiel</dd><dt>Kontakt (für Fragen zu Datenschutz und Inhalten)</dt><dd>E-Mail: online20041@web.de</dd></dl>
+  <p class="foot">Stand: Dezember 2026.</p>
+</section>
+
+<section id="listv" hidden>
+  <button class="back" type="button" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Zurück</button>
+  <h1 id="lt"></h1>
+  <p class="meta" id="lm"></p>
+  <button class="stb" id="stb" type="button" hidden><span>Startpunkt<b id="stn"></b></span><em>Ändern</em></button>
+  <div class="list" id="stl" hidden></div>
+  <div class="warn" id="linfo" hidden></div>
+  <div class="seg" id="seg" role="group" aria-label="Ansicht"><button type="button" data-m="list" aria-pressed="true">Liste</button><button type="button" data-m="map" aria-pressed="false">Karte</button></div>
+  <div class="fil" id="fil" role="group" aria-label="Filter"><button type="button" data-f="all" aria-pressed="true">Alle</button><button type="button" data-f="yes" aria-pressed="false">Rollstuhlgerecht</button><button type="button" data-f="limited" aria-pressed="false">Teilweise</button><button type="button" data-f="no" aria-pressed="false">Nicht rollstuhlgerecht</button><button type="button" data-f="none" aria-pressed="false">Keine Angabe</button></div>
+  <div class="list" id="ll"></div>
+  <button class="big" id="more" type="button" hidden>Mehr anzeigen</button>
+  <div id="mapw" hidden>
+    <div id="map" role="region" aria-label="Karte von Kiel"></div>
+    <div class="legend mleg"><span><i class="d y"></i>Ja</span><span><i class="d l"></i>Teilweise</span><span><i class="d n"></i>Nein</span><span><i class="d u"></i>Keine Angabe</span></div>
+    <details class="mexp"><summary>Karte erklärt</summary>
+      <div class="legend mleg"><span><i class="d c"></i>Kreis mit Zahl: so viele Orte liegen hier. Antippen zum Vergrößern.</span><span><i class="d h"></i>Dein Startpunkt</span><span><i class="d w"></i>Wasser</span><span><i class="d g"></i>Park, Wald, Grünfläche</span></div>
+      <p class="foot" style="margin-top:10px;border:0;padding:0">Tippe auf einen Punkt für Details. Kleine Straßen erscheinen beim Hineinzoomen.</p>
+    </details>
+  </div>
+</section>
+
+<section id="detv" hidden>
+  <button class="back" type="button" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Zurück</button>
+  <h1 id="dt"></h1>
+  <p class="meta" id="dm"></p>
+  <div id="mini" role="img" aria-label="Kleine Karte mit der Lage des Ortes"></div>
+  <p class="mdist" id="mdist"></p>
+  <div class="crit" id="dc"></div>
+  <p class="desc" id="dd" hidden></p>
+  <div class="warn bgx" id="dbg" hidden></div>
+  <div class="legend"><span>✓ Ja</span><span>✕ Nein</span><span>~ Teilweise</span><span>? Nicht eingetragen</span></div>
+  <h2>So kommst du hin</h2>
+  <div class="taxi" data-taxi></div>
+  <a class="big alt" id="dl" href="#" target="_blank" rel="noopener">Eintrag auf OpenStreetMap ansehen</a>
+  <p class="foot">Diese Angaben stammen aus OpenStreetMap und können veraltet oder unvollständig sein. Im Zweifel vorher beim Ort nachfragen.</p>
+</section>
+<button class="rl" type="button" id="rlb">Rechtliches: Haftung, Datenschutz, Impressum</button>
+<p class="foot">Kartendaten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>, Lizenz ODbL. Abgerufen über BBBike, Stand 12.12.2026. Die daraus aufbereiteten Ortsdaten dieser App stehen ebenfalls unter der ODbL. Karte dargestellt mit Leaflet (BSD-Lizenz).</p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const I={
+ r:'<path d="M7 3v8a3 3 0 0 0 3 3v7M10 3v8M4 3v8a3 3 0 0 0 3 3M17 21V3c-2 0-3.5 3-3.5 7s1.5 4 3.5 4"/>',
+ s:'<path d="M5 8h14l-1.2 12H6.2L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+ a:'<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
+ f:'<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17M3.5 12h17"/>',
+ o:'<path d="M3 21h18M5 21V10M19 21V10M9 21v-7M15 21v-7M3 10l9-6 9 6z"/>'
+};
+const U=[{id:'bad',n:'Schwimmbäder'},{id:'mus',n:'Museen'},{id:'kino',n:'Kinos'},{id:'thea',n:'Theater'},{id:'zoo',n:'Zoos & Tierparks'},{id:'park',n:'Freizeitparks'},{id:'konz',n:'Konzerte'},{id:'sport',n:'Sportveranstaltungen'},{id:'ver',n:'Veranstaltungen'},{id:'opnv',n:'Öffentliche Verkehrsmittel'}];
+const C=[{id:'r',n:'Restaurants'},{id:'s',n:'Geschäfte'},{id:'a',n:'Ärzte'},{id:'f',n:'Freizeit'},{id:'o',n:'Öffentliche Einrichtungen'}];
+let P=[],HBF=null,ERR=false,X={places:[],streets:[]},ST=null;
+const setStart=st=>{ST=st;for(const p of P)p.d=hav(ST.la,ST.lo,p.la,p.lo);P.sort((a,b)=>a.d-b.d);MK=''};
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const svg=k=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${I[k]}</svg>`;
+const cn=id=>C.find(c=>c.id===id).n;
+const dist=m=>m<1000?Math.round(m/10)*10+'\u00a0m':(m/1000).toFixed(1).replace('.',',')+'\u00a0km';
+const hav=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 12742000*Math.asin(Math.sqrt(x))};
+const W={yes:['Rollstuhlgerecht','y'],limited:['Teilweise rollstuhlgerecht','l'],no:['Nicht rollstuhlgerecht','n'],none:['Keine Angabe zur Barrierefreiheit','u']};
+const wk=p=>W[p.w]?p.w:'none';
+const norm=s=>String(s).toLowerCase().replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const tri=v=>v==null?['Nicht eingetragen','u','?']:/^(yes|designated)$/.test(v)?['Ja','y','✓']:v==='no'?['Nein','n','✕']:v==='limited'?['Teilweise','l','~']:[String(v),'u','?'];
+const sub=p=>[p.k||cn(p.c),p.a].filter(Boolean).join(' · ');
+
+let S={v:'home',t:'',q:'',cat:'',id:'',f:'all',n:40,m:'list'},H=[];
+
+$('cats').innerHTML=C.map(c=>`<button class="cat" type="button" data-cat="${c.id}">${svg(c.id)}${c.n}</button>`).join('');
+
+function show(v,keep){for(const s of ['home','begv','stv','rechtv','listv','detv'])$(s).hidden=s!==v;$('rlb').hidden=v==='rechtv';S.v=v;if(!keep)window.scrollTo(0,0)}
+function go(next){H.push({...S});Object.assign(S,{f:'all',n:40,m:'list'},next);render()}
+function render(keep){
+ if(S.v==='home'){show('home');$('q').value=S.q;return}
+ if(S.v==='rechtv'){show('rechtv',keep);return}
+ if(S.v==='stv'){renderSt();show('stv',keep);return}
+ if(S.v==='begv'){$('subs').innerHTML=U.map(u=>{const k=u.id==='opnv'?null:P.filter(p=>p.u===u.id).length;return `<button type="button" data-sub="${u.id}">${u.n}<small>${k==null?'Gesetzlich geregelt':P.length?k+(k===1?' Ort':' Orte')+' in Kiel':''}</small></button>`}).join('');show('begv',keep);return}
+ if(S.v==='listv'){
+  let list=P,title,meta;const op=S.t==='sub'&&S.sub==='opnv';
+  if(S.t==='cat'){list=P.filter(p=>p.c===S.cat);title=cn(S.cat)}
+  else if(S.t==='near'){title=ST&&ST.n!=='Kiel Hauptbahnhof'?'In der Nähe von '+ST.n:'Orte in meiner Nähe'}
+  else if(S.t==='all'){title='Alle Orte in Kiel'}
+  else if(S.t==='sub'){list=S.sub==='opnv'?[]:P.filter(p=>p.u===S.sub);title=U.find(u=>u.id===S.sub).n}
+  else{const ws=norm(S.q).split(' ').filter(Boolean);list=P.filter(p=>ws.every(w=>p.s.includes(w)));const nm=p=>ws.every(w=>norm(p.n).includes(w))?0:1;list=list.map((p,i)=>[nm(p),i,p]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);title='Suche: „'+S.q.trim()+'“'}
+  if(S.f!=='all')list=list.filter(p=>wk(p)===S.f);
+  $('lt').textContent=title;
+  $('lm').textContent=op?'':ERR?'Die Daten konnten nicht geladen werden.':!P.length?'Daten werden geladen …':list.length+' Orte'+(S.m==='map'?'':' · sortiert nach Entfernung (Luftlinie)')+'. Dein echter Standort wird nicht verwendet.';
+  $('listv').classList.toggle('mm',S.m==='map'&&!op);$('seg').hidden=op;$('stb').hidden=op||!ST;if(ST)$('stn').textContent=ST.n;
+  const sm=S.t==='q'&&ST?X.streets.filter(x=>norm(x.n).includes(norm(S.q))).slice(0,5):[];$('stl').hidden=!sm.length||S.m==='map';$('stl').innerHTML=sm.length?'<h3 style="margin:0;font-size:16px;color:var(--mute)">Straßen</h3>'+sm.map((x,i)=>`<button class="opt" type="button" data-st="s${X.streets.indexOf(x)}">${esc(x.n)}<small>Orte in der Nähe dieser Straße zeigen</small></button>`).join('')+'<h3 style="margin:8px 0 0;font-size:16px;color:var(--mute)">Orte</h3>':'';$('fil').hidden=op;
+  const li=$('linfo');li.hidden=S.t!=='sub';
+  if(op)li.innerHTML='<b>Bus und Bahn:</b> Mit Merkzeichen B fährt eine Begleitperson im Nah- und Fernverkehr kostenlos mit. Das ist gesetzlich geregelt (§&nbsp;228 Abs.&nbsp;6 SGB&nbsp;IX). Die Begleitperson braucht dafür keine Wertmarke. Bei Flügen gilt diese Regel nicht. <a href="https://www.gesetze-im-internet.de/sgb_9_2018/__228.html" target="_blank" rel="noopener">Gesetzestext ansehen</a>';
+  else if(S.t==='sub')li.innerHTML='<b>Begleitperson:</b> Ob sie kostenlos oder ermäßigt mitkommt, legt jeder Anbieter selbst fest. Bitte vorher beim Ort nachfragen und den Ausweis mit Merkzeichen B mitnehmen.'+(SUBN[S.sub]?'<p style="margin:10px 0 0">'+SUBN[S.sub]+'</p><p style="margin:6px 0 0;font-size:14px">Recherchiert im Internet, Stand Dezember 2026. Bitte vor dem Besuch bestätigen.</p>':'');
+  for(const b of $('fil').children)b.setAttribute('aria-pressed',b.dataset.f===S.f);
+  for(const b of $('seg').children)b.setAttribute('aria-pressed',b.dataset.m===S.m);
+  const mp=S.m==='map';$('ll').hidden=mp;$('mapw').hidden=!mp;
+  $('ll').innerHTML=mp?'':list.length?list.slice(0,S.n).map(p=>{const w=W[wk(p)];return `<button class="place" type="button" data-id="${esc(p.i)}"><b>${esc(p.n)}</b><span>${esc(sub(p))} · ${dist(p.d)}</span><div class="tags"><span class="tag t${w[1]}">${{y:'✓ ',l:'~ ',n:'✕ ',u:'? '}[w[1]]}${w[0]}</span>${p.wc&&p.wc!=='no'?'<span class="tag y">Rollstuhl-WC</span>':''}${bgOf(p)?'<span class="tag bgt">'+(bgOf(p).f?'Begleitperson frei':'Begleitung ermäßigt/frei')+'</span>':''}</div></button>`}).join(''):(P.length?(op?'':S.t==='sub'?'<p class="empty">In Kiel ist dafür kein Ort in OpenStreetMap eingetragen.</p>':S.t==='q'?'<p class="empty">Dieser Ort ist in OpenStreetMap für Kiel nicht eingetragen (oder fällt nicht unter unsere Kategorien). Prüfe die Schreibweise oder versuche einen Teil des Namens.</p>':'<p class="empty">Keine Orte für diesen Filter.</p>'):'');
+  $('more').hidden=mp||list.length<=S.n;
+  show('listv',keep);if(mp)drawMap(list);return
+ }
+ const p=P.find(x=>x.i===S.id);if(!p){S.v='home';return render()}
+ $('dt').textContent=p.n;$('dm').textContent=[p.k||cn(p.c),[p.a,p.p&&p.p+' Kiel'].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
+ const ent=p.w==='yes'?['Ja','y','✓']:p.w==='limited'?['Höchstens eine kleine Stufe (bis 7 cm)','l','~']:p.w==='no'?['Nein – Stufe(n) am Eingang','n','✕']:tri(null);
+ const R=[
+  ['Gesamtbewertung',...(W[p.w]?[W[p.w][0],W[p.w][1],{y:'✓',l:'~',n:'✕'}[W[p.w][1]]]:tri(null))],
+  ['Eingang ohne Stufen?',...ent],
+  ['Gibt es Rampen?',...tri(p.ra)],
+  ['Gibt es einen Aufzug?',...tri(p.el)],
+  ['Wie breit sind die Türen?',...(p.dw?[p.dw+' m','u','?']:tri(null))],
+  ['Rollstuhlgerechte Toilette?',...tri(p.wc)]
+ ];
+ $('dc').innerHTML=R.map(([q,a,c,s])=>`<div class="row ${c}"><span class="ic" aria-hidden="true">${s}</span><div><strong>${q}</strong><em>${esc(a)}</em></div></div>`).join('');
+ $('dd').hidden=!p.wd&&p.w;$('dd').textContent=p.wd?'Hinweis aus OpenStreetMap: „'+p.wd+'“':p.w?'':'Für diesen Ort hat noch niemand eingetragen, ob er barrierefrei ist. Frag am besten vorher beim Ort nach.';
+ const m=/^([nwr])(\d+)$/.exec(p.i);$('dl').href=m?`https://www.openstreetmap.org/${{n:'node',w:'way',r:'relation'}[m[1]]}/${m[2]}`:'https://www.openstreetmap.org/';
+ {const bg=bgOf(p),e=$('dbg');e.hidden=!bg;if(bg)e.innerHTML='<b>Begleitperson mit Merkzeichen B:</b> '+bg.t+'<br>'+srcLink(bg.s)+'<br><small>Recherchiert im Internet, Stand Dezember 2026. Bitte vor dem Besuch bestätigen.</small>'}
+ show('detv');showMini(p);$('mdist').textContent=ST?dist(hav(ST.la,ST.lo,p.la,p.lo))+' Luftlinie von '+ST.n:'';
+}
+
+const T=[
+ {n:'MediCar Rollstuhlfahrdienst Kiel',d:'Fahrdienst für Rollstuhlfahrer. Auftragsannahme Mo–Do 8–16 Uhr, Fr 8–15 Uhr (außer an Feiertagen).',t:'0431 6611450',h:'+494316611450'},
+ {n:'Mare Taxi Kiel',d:'Taxi-Unternehmen mit Fahrzeugen auch für Rollstuhlfahrten. Bei der Bestellung sagen, dass du ein Rollstuhl-Fahrzeug brauchst.',t:'0431 77070',h:'+4943177070'}
+];
+const phone='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>';
+const taxiHTML=T.map((x,i)=>`<div class="tx"><b>${x.n}</b><p>${x.d}</p><a class="tel" href="tel:${x.h}">${phone}${x.t}</a><button class="cp" type="button" data-cp="${i}">Nummer kopieren</button></div>`).join('')+'<p class="txn">Empfehlung von EasyGo. Telefonnummern laut Website bzw. Firmenverzeichnissen, Stand Dezember 2026. Ob ein passendes Fahrzeug frei ist, bitte bei der Buchung erfragen.</p>';
+document.querySelectorAll('[data-taxi]').forEach(e=>e.innerHTML=taxiHTML);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-cp]');if(!b)return;const t=T[+b.dataset.cp].t;
+ Promise.resolve().then(()=>navigator.clipboard.writeText(t)).then(()=>{b.textContent='Kopiert: '+t},()=>{b.textContent='Nummer: '+t});setTimeout(()=>b.textContent='Nummer kopieren',3000)});
+const SRC={
+ cin:['Kieler Stadtinfo zum CinemaxX Kiel','https://ahoi.kiel-sailing-city.de/de/kiel-sailing-city/streaming/detail/POI/p_100057263/cinemaxx-kiel'],
+ bad:['Gebührensatzung der Kieler Bäder','https://www.kiel.de/de/kultur_freizeit/baeder_straende/bk_lf_gebuehrensatzung_schwimm_und_sommerbaeder_18122025090658.pdf'],
+ thk:['Ticket-Hinweise Theater Kiel (Eventim)','https://www.eventim.de/event/am-ende-licht-theater-kiel-schauspielhaus-21171741/'],
+ stadt:['Landeshauptstadt Kiel, Teilhabe','https://www.kiel.de/de/gesundheit_soziales/menschen_mit_behinderung/teilhabe.php'],
+ mn:['Kieler Museumsnacht','https://museumsnacht-kiel.de/besuch']};
+const THK={f:0,t:'Theater Kiel: Begleitticket ermäßigt oder kostenlos, je nach Veranstaltung. Ausweis am Einlass bereithalten.',s:'thk'};
+const BG={
+ 'CinemaxX Kiel':{f:1,t:'Begleitperson frei. Die Freikarte gibt es an der Kasse (nicht am Automaten); eine der beiden Personen kauft ein normales Ticket.',s:'cin'},
+ 'Hörnbad':{f:1,t:'Begleitperson frei. Den Ausweis an der Kasse vorzeigen.',s:'bad'},
+ 'Opernhaus':THK,'Schauspielhaus':THK,'Werftpark-Theater':THK};
+const bgOf=p=>p.u&&BG[p.n]||null;
+const srcLink=k=>`<a href="${SRC[k][1]}" target="_blank" rel="noopener">Quelle: ${SRC[k][0]}</a>`;
+const STADT='<b>Stadt Kiel:</b> Bei allen städtischen Veranstaltungen ist die Begleitperson mit B frei. ';
+const SUBN={bad:'<b>Kieler Bäder:</b> Laut Gebührensatzung der Stadt Kiel hat die Begleitperson bei Merkzeichen B freien Eintritt in den städtischen Schwimm- und Sommerbädern. '+srcLink('bad'),
+ mus:'<b>Kieler Museumsnacht:</b> Begleitperson mit B frei. '+STADT+srcLink('mn')+' · '+srcLink('stadt'),
+ ver:STADT+srcLink('stadt'),konz:STADT+srcLink('stadt'),
+ kino:'<b>CinemaxX Kiel:</b> Begleitperson frei. Andere Kinos bitte selbst fragen. '+srcLink('cin'),
+ thea:'<b>Theater Kiel</b> (Opernhaus, Schauspielhaus, Werftpark): Begleitticket ermäßigt oder frei, je nach Veranstaltung. '+srcLink('thk')};
+let M=null,ML=null,MK='';
+function renderSt(){
+ const q=norm($('sq').value);
+ const pl=[{n:'Kiel Hauptbahnhof',la:HBF?.[0],lo:HBF?.[1],t:'Bahnhof',id:'h'}].concat(X.places.map((x,i)=>({...x,t:'Stadtteil',id:'p'+i})).sort((a,b)=>a.n.localeCompare(b.n,'de')));
+ const a=pl.filter(x=>!q||norm(x.n).includes(q));
+ const b=q.length>1?X.streets.map((x,i)=>({...x,t:'Straße',id:'s'+i})).filter(x=>norm(x.n).includes(q)).slice(0,30):[];
+ const row=x=>`<button class="opt" type="button" data-st="${x.id}">${esc(x.n)}<small>${x.t}${ST&&ST.n===x.n?' · ausgewählt':''}</small></button>`;
+ $('sres').innerHTML=(a.length?'<h3>Bahnhof und Stadtteile</h3>'+a.map(row).join(''):'')+(b.length?'<h3>Straßen</h3>'+b.map(row).join(''):'')+(!a.length&&!b.length?'<p class="empty">Nichts gefunden. Versuche einen Teil des Namens.</p>':'')+(q.length<2?'<p class="meta" style="margin:10px 0 0">Tippe mindestens 2 Buchstaben, um auch Straßen zu finden.</p>':'');
+}
+const pickSt=id=>{const k=id[0],i=+id.slice(1);const x=k==='h'?{n:'Kiel Hauptbahnhof',la:HBF[0],lo:HBF[1]}:k==='p'?X.places[i]:X.streets[i];return x&&{n:x.n,la:x.la,lo:x.lo}};
+const col=v=>{const e=document.createElement('i');e.style.color=`var(${v})`;document.body.append(e);const c=getComputedStyle(e).color;e.remove();return c};
+let MC=null,BASE=null,BASE2=null,mini=null,miniL=null;
+const colors=()=>{if(MC)return MC;const c={ink:col('--ink'),bg:col('--bg'),mute:col('--mute')};for(const k of ['my','ml','mn','mu','msea','mland','mr1','mr2','mr3','mst','mgr','mr4'])c[k]=col('--'+k);return MC=c};
+const getBase=()=>BASE||(BASE=fetch('map.json').then(r=>r.json()));
+const getBase2=()=>BASE2||(BASE2=fetch('map2.json').then(r=>r.json()));
+function addBase(m,K){
+ m.createPane('base').style.zIndex=350;const sv=L.svg({pane:'base'}),Lr={};
+ const ORD=['kiel','green','sea','water','coast','minor','r3','r2','r1'];
+ const order=()=>{for(const k of ORD)if(Lr[k]&&m.hasLayer(Lr[k]))Lr[k].bringToFront()};
+ const add=(k,g,o)=>{if(!g)return;Lr[k]=L.geoJSON(g,{pane:'base',style:()=>({renderer:sv,interactive:false,...o})});if(k!=='minor')Lr[k].addTo(m);order()};
+ const mz=()=>{if(!Lr.minor)return;const on=m._loaded&&m.getZoom()>=14;if(on&&!m.hasLayer(Lr.minor)){Lr.minor.addTo(m);order()}else if(!on&&m.hasLayer(Lr.minor))m.removeLayer(Lr.minor)};
+ m.on('zoomend load viewreset',mz);
+ getBase().then(d=>{add('kiel',d.kiel,{color:K.mute,weight:2,dashArray:'6 6',fillColor:K.mland,fillOpacity:1});add('water',d.water,{stroke:false,fillColor:K.msea,fillOpacity:1});add('coast',d.coast,{color:K.msea,weight:2});add('r3',d.r3,{color:K.mr3,weight:2.5});add('r2',d.r2,{color:K.mr2,weight:3});add('r1',d.r1,{color:K.mr1,weight:4})}).catch(()=>{});
+ getBase2().then(e=>{add('green',e.green,{stroke:false,fillColor:K.mgr,fillOpacity:1});add('minor',e.minor,{color:K.mr4,weight:2});mz()}).catch(()=>{});
+ m._sea=g=>add('sea',g,{stroke:false,fillColor:K.msea,fillOpacity:1});if(X.sea)m._sea(X.sea);
+}
+const KIEL=[[54.27,10.06],[54.43,10.21]];
+function initMap(){
+ if(M)return true;
+ if(!window.L){$('map').innerHTML='<p class="mapmsg">Die Karte konnte nicht geladen werden.</p>';return false}
+ const K=colors();
+ M=L.map('map',{preferCanvas:true,zoomSnap:.5,maxZoom:18,minZoom:10,renderer:L.canvas({tolerance:12})});
+ M.attributionControl.setPrefix(false).addAttribution('© OpenStreetMap-Mitwirkende');
+ M.fitBounds(KIEL);addBase(M,K);
+ ML=L.featureGroup().addTo(M);
+ const LB=L.layerGroup().addTo(M);
+ const lab=()=>{LB.clearLayers();const z=M.getZoom();for(const x of X.places){if(x.k==='suburb'?z<12:z<13.5)continue;L.marker([x.la,x.lo],{interactive:false,keyboard:false,icon:L.divIcon({className:'lbl',html:esc(x.n),iconSize:null})}).addTo(LB)}};
+ M._lab=lab;setTimeout(lab,0);
+ const Ctl=L.Control.extend({onAdd(){const d=L.DomUtil.create('div','mctl');d.innerHTML='<button type="button" data-go="st">Zum Startpunkt</button><button type="button" data-go="all">Ganz Kiel</button>';L.DomEvent.disableClickPropagation(d);d.onclick=e=>{const b=e.target.closest('[data-go]');if(!b)return;if(b.dataset.go==='st'&&ST)M.setView([ST.la,ST.lo],15);else M.fitBounds(KIEL)};return d}});
+ new Ctl({position:'bottomleft'}).addTo(M);
+ M.on('zoomend',()=>{paint();lab()});
+ return true
+}
+const mstyle=(K,p)=>({yes:{fillColor:K.my,color:K.bg,weight:2},limited:{fillColor:K.ml,color:K.ink,weight:1.5},no:{fillColor:K.mn,color:K.bg,weight:2},none:{fillColor:K.mu,color:K.bg,weight:1,fillOpacity:.6,radius:4.5}})[wk(p)];
+function paint(){
+ if(!M||!M._list)return;ML.clearLayers();const K=colors(),z=M.getZoom(),list=M._list;
+ const pt=p=>{const m=L.circleMarker([p.la,p.lo],{radius:6.5,fillOpacity:1,...mstyle(K,p)}).addTo(ML);
+  m.bindPopup(()=>{const w=document.createElement('div'),b=document.createElement('b'),sp=document.createElement('span'),bt=document.createElement('button');
+   b.textContent=p.n;sp.textContent=W[wk(p)][0]+(ST?' · '+dist(p.d):'');const ad=document.createElement('small');ad.textContent=sub(p);ad.style.cssText='display:block;color:#666;margin-top:2px';bt.type='button';bt.textContent='Details ansehen';bt.onclick=()=>{M.closePopup();go({v:'detv',id:p.i})};w.append(b,sp,ad,bt);return w})};
+ const srt=a=>[...a].sort((x,y)=>(x.w?1:0)-(y.w?1:0));
+ if(z>=15||list.length<40)srt(list).forEach(pt);
+ else{
+  const CL=[],R=66;
+  for(const p of list){const q=M.project([p.la,p.lo],z);const c=CL.find(c=>Math.abs(c.x-q.x)<R&&Math.abs(c.y-q.y)<R);if(c)c.g.push(p);else CL.push({x:q.x,y:q.y,la:p.la,lo:p.lo,g:[p]})}
+  const one=[];
+  for(const {g,la,lo} of CL){
+   if(g.length<3){one.push(...g);continue}
+   const n=g.length;
+   const c=k=>g.filter(p=>wk(p)===k).length*100/n,a=c('yes'),b=a+c('limited'),d=b+c('no');
+   const sz=Math.round(Math.min(64,40+Math.sqrt(n)*1.6));
+   L.marker([la,lo],{keyboard:false,title:n+' Orte – antippen zum Vergrößern',icon:L.divIcon({className:'clu',iconSize:[sz,sz],html:`<span style="background:conic-gradient(${K.my} 0 ${a}%,${K.ml} ${a}% ${b}%,${K.mn} ${b}% ${d}%,${K.mu} ${d}% 100%)"><b>${n}</b></span>`})}).on('click',()=>M.setView([la,lo],Math.min(z+2,16))).addTo(ML);
+  }
+  srt(one).forEach(pt);
+ }
+ if(ST)L.circleMarker([ST.la,ST.lo],{radius:11,fillOpacity:1,fillColor:K.bg,color:K.mst,weight:5}).bindTooltip('Startpunkt: '+ST.n).addTo(ML);
+}
+function drawMap(list){
+ if(!initMap())return;
+ setTimeout(()=>M.invalidateSize(),0);
+ const key=[S.t,S.cat,S.sub,S.q,S.f,list.length,ST&&ST.n].join('|');if(key===MK)return;MK=key;
+ M._list=list;
+ if(list.length&&S.t!=='all'&&S.t!=='near')M.fitBounds(L.latLngBounds(list.map(p=>[p.la,p.lo])),{padding:[30,30],maxZoom:16});
+ else M.fitBounds(KIEL);
+ paint();
+}
+function showMini(p){
+ if(!window.L)return;const K=colors();
+ if(!mini){mini=L.map('mini',{preferCanvas:true,zoomControl:false,scrollWheelZoom:false,maxZoom:18,minZoom:11,renderer:L.canvas({tolerance:12})});mini.attributionControl.setPrefix(false).addAttribution('© OpenStreetMap-Mitwirkende');addBase(mini,K);miniL=L.layerGroup().addTo(mini)}
+ miniL.clearLayers();
+ setTimeout(()=>{mini.invalidateSize();mini.setView([p.la,p.lo],16)},0);
+ L.circleMarker([p.la,p.lo],{radius:12,fillOpacity:1,...mstyle(K,p),weight:3}).addTo(miniL);
+ if(ST)L.circleMarker([ST.la,ST.lo],{radius:9,fillOpacity:1,fillColor:K.bg,color:K.mst,weight:4}).bindTooltip('Startpunkt').addTo(miniL);
+}
+$('fil').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){S.f=b.dataset.f;S.n=40;render(true)}});
+$('seg').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b){S.m=b.dataset.m;render(true)}});
+$('beg').addEventListener('click',()=>go({v:'begv'}));
+$('rlb').addEventListener('click',()=>go({v:'rechtv'}));
+$('stb').addEventListener('click',()=>{$('sq').value='';go({v:'stv'})});
+$('sq').addEventListener('input',renderSt);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b||!HBF)return;const st=pickSt(b.dataset.st);if(!st)return;setStart(st);
+ if(S.v==='stv'){S=H.pop()||{v:'listv',t:'near',f:'all',n:40,m:'list'};render()}else go({v:'listv',t:'near'})});
+$('subs').addEventListener('click',e=>{const b=e.target.closest('[data-sub]');if(b)go({v:'listv',t:'sub',sub:b.dataset.sub})});
+$('allmap').addEventListener('click',()=>go({v:'listv',t:'all',m:'map'}));
+$('more').addEventListener('click',()=>{S.n+=40;render(true)});
+fetch('data.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{HBF=d.hbf;if(!ST)ST={n:'Kiel Hauptbahnhof',la:HBF[0],lo:HBF[1]};P=d.places.map(p=>({...p,d:hav(ST.la,ST.lo,p.la,p.lo),s:norm([p.n,p.a,p.k,cn(p.c)].filter(Boolean).join(' '))})).sort((a,b)=>a.d-b.d);render(true)}).catch(()=>{ERR=true;render(true)});
+fetch('extra.json').then(r=>r.json()).then(d=>{X=d;if(d.sea){M?._sea?.(d.sea);mini?._sea?.(d.sea)}M?._lab?.();if(S.v!=='home'&&S.v!=='detv')render(true)}).catch(()=>{});
+$('f').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(q){$('q').blur();go({v:'listv',t:'q',q})}});
+$('q').addEventListener('input',e=>{S.q=e.target.value});
+$('near').addEventListener('click',()=>go({v:'listv',t:'near'}));
+document.addEventListener('click',e=>{
+ const c=e.target.closest('[data-cat]'),pl=e.target.closest('[data-id]'),b=e.target.closest('[data-back]');
+ if(c)go({v:'listv',t:'cat',cat:c.dataset.cat});
+ else if(pl)go({v:'detv',id:pl.dataset.id});
+ else if(b){S=H.pop()||{v:'home',t:'',q:'',cat:'',id:'',f:'all',n:40,m:'list'};render()}
+});
+
+const h=window.claude?.hot;
+h?.snapshot?.(()=>({S,H,ST}));
+const start=d=>{if(d&&d.S){S=d.S;H=d.H||[];if(d.ST)ST=d.ST}render()};
+h?.ready?h.ready(start):start(h?.data??{});
+}
+</script>
+</body>
+</html>
